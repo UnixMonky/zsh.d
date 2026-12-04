@@ -1,11 +1,18 @@
-local workspace cmd varFile workVars opt outFile rawFile rc
+local workspace cmd varFile workVars opt outFile rawFile rc tf
 local useOut=0
 local -a args=()
 
-# Determine if terraform needed from "required_version" parameter
-function ver { printf "%03d%03d%03d%03d" $(echo "$1" | tr '.' ' '); }
-req_ver=$(find . -name "*.tf" -exec  awk -F'[" ]' '/required_version/ {print $(NF-1)}' '{}' \; | sort -V | tail -1)
-[[ $(ver $req_ver) -gt $(ver 1.11) ]] && tf=terraform || tf=tofu
+# Pick the binary from the lock file's provider registry. Default is OpenTofu.
+# Override for one run with TF_BIN=terraform (or tofu).
+if [[ -n ${TF_BIN:-} ]]; then
+    tf=$TF_BIN
+elif [[ -f .terraform.lock.hcl ]] \
+     && grep -q 'registry\.terraform\.io/' .terraform.lock.hcl \
+     && ! grep -q 'registry\.opentofu\.org/' .terraform.lock.hcl; then
+    tf=terraform
+else
+    tf=tofu
+fi
 
 workspace="$(${tf} workspace show)"
 cmd=$1; shift
